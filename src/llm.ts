@@ -87,6 +87,15 @@ function userPrompt(req: SolveRequest): string {
 function parseCandidates(raw: string): string[] {
   let s = raw.trim();
   s = s.replace(/^```(?:json)?\s*/i, "").replace(/```$/i, "").trim();
+  // Fallback: strip SSE "data: " prefix if present
+  if (s.startsWith("data: ")) {
+    s = s
+      .split("\n")
+      .filter((l) => l.startsWith("data: ") && !l.includes("[DONE]"))
+      .map((l) => l.slice(6))
+      .join("\n")
+      .trim();
+  }
   const start = s.indexOf("[");
   const end = s.lastIndexOf("]");
   let arr: unknown = null;
@@ -146,6 +155,7 @@ async function solveOpenAI(cfg: LlmConfig, req: SolveRequest): Promise<string[]>
       model: cfg.model,
       max_tokens: 256,
       temperature: 0,
+      stream: false,
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
         { role: "user", content: userPrompt(req) },
