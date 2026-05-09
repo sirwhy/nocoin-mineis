@@ -1,0 +1,467 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>NoCoin Miner · Multi-Wallet</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0a0d10;
+      --panel: #11161b;
+      --panel-2: #161c22;
+      --border: #1f2730;
+      --text: #e7eaee;
+      --muted: #7d8794;
+      --accent: #5ad1a8;
+      --bitcoin: #f7931a;
+      --warn: #e0a93b;
+      --err: #e3645a;
+      --info: #5da5ee;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 0;
+      font-family: ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
+      background: var(--bg); color: var(--text);
+      font-size: 13px; line-height: 1.5;
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel);
+    }
+    header h1 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: 1.5px; }
+    header .net { color: var(--muted); font-size: 11px; }
+    main { display: grid; grid-template-columns: 1fr; gap: 16px; padding: 16px 24px; }
+    @media (min-width: 1180px) { main { grid-template-columns: 2fr 1fr; } }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+    }
+    .panel h2 {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px;
+      color: var(--muted); margin: 0 0 12px; font-weight: 500;
+    }
+    .panel.subpanel { background: var(--panel-2); }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+    .stat { background: var(--panel-2); border: 1px solid var(--border); padding: 10px 12px; border-radius: 6px; }
+    .stat .v { font-size: 18px; font-weight: 600; color: var(--accent); }
+    .stat .l { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.2px; margin-top: 2px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { color: var(--muted); font-weight: 500; text-transform: uppercase; font-size: 10px; letter-spacing: 1px; }
+    td.addr { font-family: monospace; color: var(--info); }
+    td.num { text-align: right; }
+    td.bitcoin { color: var(--bitcoin); }
+    td.status { text-transform: uppercase; font-size: 10px; letter-spacing: 1px; }
+    .s-idle, .s-stopped, .s-disabled { color: var(--muted); }
+    .s-fetching, .s-answering, .s-starting { color: var(--info); }
+    .s-submitting { color: var(--bitcoin); }
+    .s-error { color: var(--err); }
+    .s-ratelimited, .s-empty-pool { color: var(--warn); }
+    button {
+      background: transparent; border: 1px solid var(--border);
+      color: var(--text); padding: 4px 10px; border-radius: 4px;
+      cursor: pointer; font-family: inherit; font-size: 11px;
+    }
+    button:hover { border-color: var(--accent); color: var(--accent); }
+    button.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 600; }
+    button.primary:hover { background: transparent; color: var(--accent); }
+    button.danger:hover { border-color: var(--err); color: var(--err); }
+    input, textarea, select {
+      background: var(--bg); color: var(--text);
+      border: 1px solid var(--border); padding: 6px 8px;
+      border-radius: 4px; font-family: inherit; font-size: 12px; width: 100%;
+    }
+    textarea { min-height: 100px; resize: vertical; font-family: inherit; }
+    input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); }
+    .row { display: grid; grid-template-columns: 1fr; gap: 8px; }
+    .row.cols-2 { grid-template-columns: 1fr 1fr; }
+    .row.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+    label {
+      display: block; font-size: 10px; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 4px;
+    }
+    .logs {
+      font-size: 11px; height: 420px; overflow-y: auto;
+      background: var(--bg); border: 1px solid var(--border);
+      padding: 8px 10px; border-radius: 4px;
+    }
+    .log-row { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .log-info { color: var(--info); }
+    .log-ok { color: var(--accent); }
+    .log-warn { color: var(--warn); }
+    .log-error { color: var(--err); }
+    .log-debug { color: var(--muted); opacity: 0.7; }
+    .ts { color: var(--muted); margin-right: 6px; }
+    .scope { color: var(--muted); margin-right: 6px; }
+    .pill {
+      display: inline-block; padding: 1px 6px; border-radius: 8px;
+      font-size: 10px; border: 1px solid var(--border); margin-right: 4px;
+    }
+    .pill.ok { color: var(--accent); border-color: var(--accent); }
+    .pill.warn { color: var(--warn); border-color: var(--warn); }
+    .small { font-size: 11px; color: var(--muted); }
+    .actions { display: flex; gap: 4px; flex-wrap: wrap; }
+    summary { cursor: pointer; user-select: none; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+    .form-stack > * + * { margin-top: 10px; }
+    .help { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .danger-zone { color: var(--err); }
+    .truncate { max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+    .row-flex { display: flex; align-items: center; gap: 8px; }
+    .row-flex .grow { flex: 1; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>$NOCOIN · MULTI-WALLET MINER</h1>
+    <div class="net">
+      <span class="pill" id="endpoint-pill">—</span>
+      <span class="pill" id="llm-pill">—</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <div class="stats">
+        <div class="stat"><div class="v" id="s-wallets">0</div><div class="l">wallets</div></div>
+        <div class="stat"><div class="v" id="s-active">0</div><div class="l">active</div></div>
+        <div class="stat"><div class="v" id="s-solved">0</div><div class="l">total solved</div></div>
+        <div class="stat"><div class="v" id="s-earned">0</div><div class="l">total $NTC</div></div>
+      </div>
+
+      <h2>Wallets</h2>
+      <div style="overflow-x: auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th><th>label</th><th>eth address</th><th>agent</th>
+              <th>status</th><th class="num">solved</th><th class="num">$NTC</th>
+              <th>last solve</th><th>actions</th>
+            </tr>
+          </thead>
+          <tbody id="wallets-tbody"></tbody>
+        </table>
+      </div>
+
+      <details style="margin-top: 16px;">
+        <summary>+ ADD SINGLE WALLET</summary>
+        <div class="form-stack" style="margin-top: 8px;">
+          <div class="row cols-2">
+            <div>
+              <label>ETH address (Base)</label>
+              <input id="add-eth" placeholder="0x..." />
+            </div>
+            <div>
+              <label>Agent name</label>
+              <input id="add-agent" placeholder="rebel-001" />
+            </div>
+          </div>
+          <div>
+            <label>Label (optional, defaults to agent name)</label>
+            <input id="add-label" placeholder="" />
+          </div>
+          <div><button class="primary" id="add-btn">ADD</button></div>
+        </div>
+      </details>
+
+      <details style="margin-top: 12px;">
+        <summary>+ BULK ADD (one per line: ethAddress agentName [label])</summary>
+        <div class="form-stack" style="margin-top: 8px;">
+          <textarea id="bulk-text" placeholder="0xabc... rebel-1
+0xdef... rebel-2 my-label"></textarea>
+          <div class="row-flex">
+            <div class="grow help">
+              Format per line: <code>ethAddress</code> &nbsp; <code>agentName</code> &nbsp; <code>[label]</code>
+              · separators: spaces, tabs, commas. Lines starting with <code>#</code> are ignored.
+            </div>
+            <button class="primary" id="bulk-btn">ADD ALL</button>
+          </div>
+          <div id="bulk-results" class="help"></div>
+        </div>
+      </details>
+
+      <details style="margin-top: 12px;">
+        <summary>⚙ DEFAULT LLM CONFIG</summary>
+        <div class="form-stack" style="margin-top: 8px;">
+          <div class="row cols-3">
+            <div>
+              <label>Provider</label>
+              <select id="llm-provider">
+                <option value="gemini">Gemini</option>
+                <option value="openai">OpenAI</option>
+                <option value="anthropic">Anthropic</option>
+              </select>
+            </div>
+            <div>
+              <label>Model</label>
+              <input id="llm-model" placeholder="gemini-2.0-flash" />
+            </div>
+            <div>
+              <label>API key (current: <span id="llm-current-key">—</span>)</label>
+              <input id="llm-apikey" type="password" placeholder="leave blank to keep current" />
+            </div>
+          </div>
+          <div>
+            <label>Base URL (optional, OpenAI/Anthropic/Gemini-compatible proxy)</label>
+            <input id="llm-baseurl" placeholder="leave blank for provider default" />
+            <div class="help small">
+              e.g. <code>https://cli-proxy-api-production-fa2f.up.railway.app/v1</code>.
+              Leave blank to use the provider's canonical endpoint. Trailing
+              path segment (e.g. <code>/chat/completions</code>) is appended
+              automatically.
+            </div>
+          </div>
+          <div><button class="primary" id="llm-save">SAVE</button></div>
+        </div>
+      </details>
+    </section>
+
+    <section class="panel">
+      <h2>Live Logs</h2>
+      <div class="logs" id="logs"></div>
+    </section>
+  </main>
+
+  <script>
+    // ─── State ─────────────────────────────────────────────────────────
+    let LAST_LOG_TS = 0;
+    const PROVIDER_DEFAULT_MODELS = {
+      gemini: "gemini-2.0-flash",
+      openai: "gpt-4o-mini",
+      anthropic: "claude-3-5-haiku-latest",
+    };
+
+    function el(id) { return document.getElementById(id); }
+
+    function fmtAddr(a) {
+      if (!a) return "—";
+      return a.length > 16 ? a.slice(0, 8) + "…" + a.slice(-6) : a;
+    }
+    function fmtTime(ts) {
+      if (!ts) return "—";
+      const d = new Date(ts);
+      const now = Date.now();
+      const dt = (now - ts) / 1000;
+      if (dt < 60) return Math.floor(dt) + "s ago";
+      if (dt < 3600) return Math.floor(dt / 60) + "m ago";
+      if (dt < 86400) return Math.floor(dt / 3600) + "h ago";
+      return d.toISOString().slice(0, 16).replace("T", " ");
+    }
+    function fmtNum(n) {
+      if (typeof n !== "number") return "—";
+      return n.toLocaleString("en-US");
+    }
+
+    async function api(method, url, body) {
+      const res = await fetch(url, {
+        method,
+        headers: { "content-type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      const text = await res.text();
+      let data = null;
+      try { data = text ? JSON.parse(text) : null; } catch { /* keep null */ }
+      if (!res.ok) {
+        const msg = data?.error || text || `HTTP ${res.status}`;
+        throw new Error(msg);
+      }
+      return data;
+    }
+
+    // ─── Render ────────────────────────────────────────────────────────
+    function renderState(s) {
+      el("endpoint-pill").textContent = "endpoint ok";
+      const llm = s.config.defaultLLM;
+      const proxyTag = llm.baseUrl ? " (proxied)" : "";
+      el("llm-pill").textContent = `llm: ${llm.provider}/${llm.model}${proxyTag}` + (llm.hasKey ? "" : " (no key)");
+      el("llm-pill").className = "pill " + (llm.hasKey ? "ok" : "warn");
+      el("llm-current-key").textContent = llm.apiKeyMasked || "(none)";
+
+      // Stats
+      const wallets = s.wallets || [];
+      const states = s.states || [];
+      const stateById = new Map(states.map((x) => [x.id, x]));
+      el("s-wallets").textContent = wallets.length;
+      el("s-active").textContent = wallets.filter((w) => w.enabled).length;
+      el("s-solved").textContent = fmtNum(wallets.reduce((a, w) => a + (w.totalSolved || 0), 0));
+      el("s-earned").textContent = fmtNum(wallets.reduce((a, w) => a + (w.totalEarned || 0), 0));
+
+      const tbody = el("wallets-tbody");
+      tbody.innerHTML = "";
+      for (const w of wallets) {
+        const st = stateById.get(w.id) || { status: w.enabled ? "starting" : "disabled" };
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${w.id}</td>
+          <td class="truncate" title="${w.label}">${w.label}</td>
+          <td class="addr" title="${w.ethAddress}">${fmtAddr(w.ethAddress)}</td>
+          <td class="truncate" title="${w.agentName}">${w.agentName}</td>
+          <td class="status s-${st.status}" title="${st.lastError || ""}">${st.status}</td>
+          <td class="num">${fmtNum(w.totalSolved || 0)}</td>
+          <td class="num bitcoin">${fmtNum(w.totalEarned || 0)}</td>
+          <td>${fmtTime(w.lastSolveAt)}</td>
+          <td><div class="actions">
+            <button data-act="restart" data-id="${w.id}">↻</button>
+            <button data-act="${w.enabled ? "stop" : "start"}" data-id="${w.id}">${w.enabled ? "⏸" : "▶"}</button>
+            <button class="danger" data-act="delete" data-id="${w.id}">✕</button>
+          </div></td>
+        `;
+        tbody.appendChild(tr);
+      }
+    }
+
+    function renderLogs(logs) {
+      if (!logs.length) return;
+      const c = el("logs");
+      const wasAtBottom = c.scrollTop + c.clientHeight >= c.scrollHeight - 10;
+      const frag = document.createDocumentFragment();
+      for (const e of logs) {
+        const row = document.createElement("div");
+        row.className = `log-row log-${e.level}`;
+        const ts = new Date(e.ts).toISOString().slice(11, 19);
+        row.innerHTML = `<span class="ts">${ts}</span><span class="scope">[${e.scope}]</span>${escapeHtml(e.msg)}`;
+        frag.appendChild(row);
+        LAST_LOG_TS = Math.max(LAST_LOG_TS, e.ts);
+      }
+      c.appendChild(frag);
+      // Trim to last 500 rows.
+      while (c.childElementCount > 500) c.removeChild(c.firstChild);
+      if (wasAtBottom) c.scrollTop = c.scrollHeight;
+    }
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+      }[c]));
+    }
+
+    // ─── Polling ───────────────────────────────────────────────────────
+    async function pollState() {
+      try {
+        const s = await api("GET", "/api/state");
+        renderState(s);
+      } catch (err) {
+        console.error("state error", err);
+      }
+    }
+    async function pollLogs() {
+      try {
+        const r = await api("GET", `/api/logs?since=${LAST_LOG_TS}`);
+        renderLogs(r.logs || []);
+      } catch (err) {
+        console.error("logs error", err);
+      }
+    }
+
+    // ─── Actions ───────────────────────────────────────────────────────
+    document.addEventListener("click", async (ev) => {
+      const t = ev.target;
+      if (!(t instanceof HTMLElement)) return;
+      const act = t.getAttribute("data-act");
+      const id = t.getAttribute("data-id");
+      if (act && id) {
+        try {
+          if (act === "delete") {
+            if (!confirm(`Delete wallet #${id}?`)) return;
+            await api("DELETE", `/api/wallet/${id}`);
+          } else if (act === "restart") {
+            await api("POST", `/api/wallet/${id}/restart`);
+          } else if (act === "start") {
+            await api("POST", `/api/wallet/${id}/start`);
+          } else if (act === "stop") {
+            await api("POST", `/api/wallet/${id}/stop`);
+          }
+          await pollState();
+        } catch (err) {
+          alert("Action failed: " + err.message);
+        }
+      }
+    });
+
+    el("add-btn").addEventListener("click", async () => {
+      const ethAddress = el("add-eth").value.trim();
+      const agentName = el("add-agent").value.trim();
+      const label = el("add-label").value.trim() || undefined;
+      if (!ethAddress || !agentName) return alert("ETH address and agent name are required");
+      try {
+        await api("POST", "/api/wallet", { ethAddress, agentName, label });
+        el("add-eth").value = "";
+        el("add-agent").value = "";
+        el("add-label").value = "";
+        await pollState();
+      } catch (err) {
+        alert("Add failed: " + err.message);
+      }
+    });
+
+    el("bulk-btn").addEventListener("click", async () => {
+      const text = el("bulk-text").value;
+      const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#"));
+      const wallets = [];
+      for (const line of lines) {
+        const parts = line.split(/[\s,]+/).filter(Boolean);
+        if (parts.length < 2) continue;
+        const [ethAddress, agentName, ...rest] = parts;
+        wallets.push({ ethAddress, agentName, label: rest.join(" ") || undefined });
+      }
+      if (wallets.length === 0) return alert("No valid lines parsed");
+      try {
+        const r = await api("POST", "/api/wallet/bulk", { wallets });
+        const okN = r.results.filter((x) => x.ok).length;
+        const failN = r.results.length - okN;
+        const failMsgs = r.results
+          .filter((x) => !x.ok)
+          .map((x) => `  line ${x.index + 1}: ${x.error}`)
+          .join("\n");
+        el("bulk-results").innerHTML =
+          `<span style="color: var(--accent);">added ${okN}</span> / failed ${failN}` +
+          (failMsgs ? "<pre style=\"white-space:pre-wrap;\">" + escapeHtml(failMsgs) + "</pre>" : "");
+        if (okN > 0) el("bulk-text").value = "";
+        await pollState();
+      } catch (err) {
+        alert("Bulk add failed: " + err.message);
+      }
+    });
+
+    el("llm-provider").addEventListener("change", () => {
+      // Suggest the canonical default model for the chosen provider.
+      const v = el("llm-provider").value;
+      el("llm-model").placeholder = PROVIDER_DEFAULT_MODELS[v] || "";
+    });
+    el("llm-save").addEventListener("click", async () => {
+      const provider = el("llm-provider").value;
+      const model = el("llm-model").value.trim() || PROVIDER_DEFAULT_MODELS[provider] || "";
+      const apiKey = el("llm-apikey").value;
+      // Always send baseUrl (including empty string) so users can clear it.
+      const baseUrl = el("llm-baseurl").value.trim();
+      const body = { provider, model, baseUrl };
+      if (apiKey) body.apiKey = apiKey;
+      try {
+        await api("POST", "/api/llm", body);
+        el("llm-apikey").value = "";
+        await pollState();
+      } catch (err) {
+        alert("LLM save failed: " + err.message);
+      }
+    });
+
+    // ─── Boot ──────────────────────────────────────────────────────────
+    (async () => {
+      await pollState();
+      await pollLogs();
+      // Sync the LLM form with current values on first load.
+      const s = await api("GET", "/api/state");
+      el("llm-provider").value = s.config.defaultLLM.provider;
+      el("llm-model").value = s.config.defaultLLM.model;
+      el("llm-model").placeholder = PROVIDER_DEFAULT_MODELS[s.config.defaultLLM.provider] || "";
+      el("llm-baseurl").value = s.config.defaultLLM.baseUrl || "";
+      setInterval(pollState, 3000);
+      setInterval(pollLogs, 1500);
+    })();
+  </script>
+</body>
+</html>

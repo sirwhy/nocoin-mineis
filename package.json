@@ -1,0 +1,26 @@
+{
+  "name": "nocoin-miner",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Multi-wallet web dashboard for $NOCOIN soul.md mining (nocoin.live).",
+  "main": "src/server.ts",
+  "scripts": {
+    "start": "tsx src/server.ts",
+    "dev": "tsx watch src/server.ts",
+    "lint": "tsc -p tsconfig.json --noEmit"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "express-basic-auth": "^1.2.1",
+    "tsx": "^4.19.2",
+    "undici": "^6.21.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^20.14.10",
+    "typescript": "^5.6.3"
+  }
+}
